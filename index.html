@@ -1,0 +1,1735 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>なぞり書き 個別最適化システム</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --bg: #f8fafc;
+      --text: #1e293b;
+      --border: #cbd5e1;
+      --radius: 16px;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    body {
+      font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'BIZ UDPGothic', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    /* シンプル画面モード（教師用ロック中） */
+    body.focus-mode .sidebar,
+    body.focus-mode .admin-only {
+      display: none !important;
+    }
+    body.focus-mode header {
+      justify-content: center;
+      padding: 10px 64px 10px 16px;
+    }
+    body.focus-mode .stage {
+      max-width: min(76vh, 88vw);
+    }
+
+    header {
+      background: #ffffff;
+      border-bottom: 2px solid #e2e8f0;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 10;
+      position: relative;
+      min-height: 62px;
+    }
+    .app-title-area {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      min-width: 0;
+    }
+    .logo {
+      font-size: 1.25rem;
+      font-weight: 900;
+      background: linear-gradient(135deg, #2563eb, #38bdf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      white-space: nowrap;
+    }
+
+    /* 終わりの見通しタイムラインバー */
+    .timeline-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 4px 8px;
+      background: #f1f5f9;
+      border-radius: 999px;
+      border: 2px solid #cbd5e1;
+      max-width: 100%;
+    }
+    .tl-step {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      font-weight: 900;
+      font-size: 0.95rem;
+      white-space: nowrap;
+      transition: transform 0.2s, background 0.2s;
+    }
+    .tl-step.active {
+      background: #dbeafe;
+      border-color: var(--primary);
+      color: var(--primary);
+      transform: scale(1.06);
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+    }
+    .tl-step.done {
+      background: #dcfce7;
+      border-color: #4ade80;
+      color: #166534;
+    }
+    .tl-arrow {
+      color: #94a3b8;
+      font-weight: 900;
+      font-size: 0.9rem;
+    }
+    .tl-goal {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: #fef3c7;
+      border: 2px solid #f59e0b;
+      color: #92400e;
+      font-weight: 900;
+      font-size: 0.95rem;
+      white-space: nowrap;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn {
+      appearance: none;
+      border: 2px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: transform 0.1s;
+    }
+    .btn:active { transform: scale(0.95); }
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary-hover);
+    }
+    .btn-danger {
+      background: #fee2e2;
+      color: var(--danger);
+      border-color: #fca5a5;
+    }
+    .badge {
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 2px solid #7dd3fc;
+      background: #e0f2fe;
+      color: #0369a1;
+      white-space: nowrap;
+    }
+    .badge.easy { background: #fef9c3; border-color: #fde047; color: #854d0e; }
+    .badge.strict { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+
+    /* 右上の3秒長押しロックボタン */
+    .lock-btn {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      z-index: 60;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2px solid #cbd5e1;
+      background: rgba(255, 255, 255, 0.85);
+      color: #475569;
+      font-size: 1.2rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .lock-btn .lock-ring {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+      pointer-events: none;
+    }
+    .lock-btn circle {
+      fill: none;
+      stroke: var(--primary);
+      stroke-width: 4;
+      stroke-dasharray: 126;
+      stroke-dashoffset: 126;
+    }
+    .lock-btn.holding circle {
+      transition: stroke-dashoffset 3s linear;
+      stroke-dashoffset: 0;
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      padding: 12px;
+      gap: 16px;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .sidebar {
+      width: 130px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      justify-content: center;
+    }
+    .tool-card {
+      background: #ffffff;
+      border: 2px solid #e2e8f0;
+      border-radius: var(--radius);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .tool-btn {
+      width: 100%;
+      padding: 10px 4px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      border: 2px solid #e2e8f0;
+      background: #f8fafc;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .tool-btn:active { transform: scale(0.95); }
+    .tool-btn.active {
+      background: #eff6ff;
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .stage {
+      flex: 1;
+      max-width: min(78vh, 560px);
+      aspect-ratio: 1/1;
+      position: relative;
+      background: #ffffff;
+      border-radius: 24px;
+      border: 4px solid #334155;
+      overflow: hidden;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+    }
+    /* 単語・文章モード時の横長ステージ */
+    .stage.word-mode {
+      max-width: min(92vw, 960px);
+      aspect-ratio: auto;
+      height: min(62vh, 420px);
+    }
+    .grid {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .grid-inner {
+      position: absolute;
+      inset: 10px;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+    }
+    .grid-h {
+      position: absolute;
+      top: 50%;
+      left: 10px;
+      right: 10px;
+      height: 2px;
+      background-image: linear-gradient(to right, #94a3b8 50%, transparent 0%);
+      background-size: 14px 2px;
+    }
+    .grid-v {
+      position: absolute;
+      left: 50%;
+      top: 10px;
+      bottom: 10px;
+      width: 2px;
+      background-image: linear-gradient(to bottom, #94a3b8 50%, transparent 0%);
+      background-size: 2px 14px;
+    }
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    #templateCanvas { z-index: 2; pointer-events: none; }
+    #drawCanvas { z-index: 4; cursor: crosshair; }
+    #animCanvas { z-index: 6; pointer-events: none; }
+    .counter {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      background: rgba(255,255,255,0.92);
+      border: 2px solid #cbd5e1;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.95rem;
+      font-weight: 900;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .counter span { color: var(--primary); font-size: 1.15rem; }
+    .toast {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(40px);
+      background: #1e293b;
+      color: #ffffff;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      z-index: 30;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.25s ease;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.error { background: var(--danger); }
+    .toast.success { background: var(--success); }
+
+    .hanamaru {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255,255,255,0.95);
+    }
+    .hanamaru.show { display: flex; }
+    .stamp-svg { width: 190px; height: 190px; animation: pop 0.4s ease; }
+    @keyframes pop {
+      0% { transform: scale(0.4); opacity: 0; }
+      70% { transform: scale(1.1); opacity: 1; }
+      100% { transform: scale(1); }
+    }
+
+    /* ご褒美メディア再生オーバーレイ */
+    .reward-overlay {
+      position: fixed;
+      inset: 0;
+      background: #0f172a;
+      z-index: 200;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 16px;
+    }
+    .reward-overlay.open { display: flex; }
+    .reward-title {
+      color: #fde047;
+      font-size: 1.8rem;
+      font-weight: 900;
+      text-align: center;
+    }
+    .reward-media-box {
+      width: 100%;
+      max-width: 820px;
+      max-height: 65vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #1e293b;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 4px solid #f59e0b;
+    }
+    .reward-media-box video {
+      width: 100%;
+      height: 100%;
+      max-height: 65vh;
+      outline: none;
+    }
+    .reward-audio-card {
+      padding: 40px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      color: #ffffff;
+    }
+    .reward-audio-icon {
+      font-size: 5rem;
+      animation: bounce 1.2s infinite;
+    }
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-12px); }
+    }
+    .reward-exit-btn {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      background: rgba(255,255,255,0.2);
+      color: #ffffff;
+      border: 2px solid rgba(255,255,255,0.4);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* モーダル */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,0.6);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: #ffffff;
+      width: 100%;
+      max-width: 620px;
+      max-height: 88vh;
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 3px solid #e2e8f0;
+    }
+    .modal-head {
+      padding: 14px 18px;
+      border-bottom: 2px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #f8fafc;
+      font-weight: 900;
+    }
+    .modal-body {
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .tab-bar {
+      display: flex;
+      gap: 6px;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 6px;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: none;
+      background: #f1f5f9;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn.active { background: var(--primary); color: #ffffff; }
+    .char-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+      gap: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .char-card {
+      aspect-ratio: 1/1;
+      background: #f8fafc;
+      border: 2px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 1.3rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: inherit;
+    }
+    .char-card:active { background: #dbeafe; }
+    .input-box { display: flex; gap: 6px; }
+    .text-input {
+      flex: 1;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 2px solid #cbd5e1;
+      font-size: 1rem;
+      font-family: inherit;
+      font-weight: 700;
+      outline: none;
+    }
+    .text-input:focus { border-color: var(--primary); }
+    .slider { width: 100%; height: 8px; border-radius: 4px; accent-color: var(--primary); }
+    .playlist-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 180px;
+      overflow-y: auto;
+      background: #f8fafc;
+      border: 2px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 8px;
+    }
+    .playlist-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .playlist-item.next-up {
+      border-color: var(--primary);
+      background: #eff6ff;
+    }
+
+    @media (max-width: 768px) {
+      main { flex-direction: column; padding: 6px; gap: 6px; }
+      .sidebar { width: 100%; height: auto; flex-direction: row; justify-content: space-around; }
+      .tool-card { flex-direction: row; width: 100%; justify-content: space-around; }
+      .stage { max-width: min(60vh, 90vw); }
+      .logo { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <svg id="svgHelper" style="position:fixed; top:-9999px; left:-9999px; width:109px; height:109px; visibility:hidden; pointer-events:none;" viewBox="0 0 109 109">
+    <path id="svgHelperPath" d="" />
+  </svg>
+
+  <!-- 3秒長押し 教師用ロックボタン -->
+  <button class="lock-btn" id="btnLockToggle" title="3秒長押しでロック切替">
+    <svg class="lock-ring" viewBox="0 0 44 44">
+      <circle cx="22" cy="22" r="20"></circle>
+    </svg>
+    <span id="lockIcon">🔓</span>
+  </button>
+
+  <header>
+    <div class="app-title-area">
+      <div class="logo admin-only">✍️ なぞり書き</div>
+      <!-- 終わりの見通しタイムラインバー -->
+      <div class="timeline-bar" id="timelineBar"></div>
+    </div>
+    <div class="actions admin-only" style="margin-right: 48px;">
+      <button class="btn" id="btnModeToggle" title="表示モード切替">📝 1文字</button>
+      <button class="btn btn-primary" id="btnOpenSelect">📖 お題</button>
+      <div class="badge" id="badgeStrict" title="判定変更">判定: 甘口</div>
+      <button class="btn" id="btnSound">🔊</button>
+      <button class="btn" id="btnSettings">⚙️</button>
+    </div>
+  </header>
+
+  <main>
+    <aside class="sidebar">
+      <div class="tool-card">
+        <button class="tool-btn" id="btnDemo"><span>▶️</span>お手本</button>
+        <button class="tool-btn" id="btnUndo"><span>↩️</span>一画戻す</button>
+        <button class="tool-btn" id="btnReset"><span>🔄</span>やり直す</button>
+      </div>
+      <div class="tool-card">
+        <button class="tool-btn active" id="btnGrid"><span>田</span>マス目</button>
+        <button class="tool-btn active" id="btnGuide"><span>📍</span>始点ガイド</button>
+      </div>
+    </aside>
+
+    <section class="stage" id="stage">
+      <div class="grid" id="gridLayer">
+        <div class="grid-inner"></div>
+        <div class="grid-h"></div>
+        <div class="grid-v"></div>
+      </div>
+      <div class="counter"><span id="curStroke">1</span> / <span id="totalStroke">3</span> 画</div>
+      <canvas id="templateCanvas"></canvas>
+      <canvas id="drawCanvas"></canvas>
+      <canvas id="animCanvas"></canvas>
+      <div class="toast" id="toast"></div>
+
+      <div class="hanamaru" id="hanamaru">
+        <svg class="stamp-svg" viewBox="0 0 200 200">
+          <circle cx="100" cy="100" r="85" fill="#fee2e2"/>
+          <circle cx="100" cy="100" r="75" fill="none" stroke="#dc2626" stroke-width="5" stroke-dasharray="8 4"/>
+          <circle cx="100" cy="100" r="50" fill="none" stroke="#dc2626" stroke-width="5"/>
+          <text x="100" y="106" font-size="28" font-weight="900" fill="#dc2626" text-anchor="middle">たいへん</text>
+          <text x="100" y="136" font-size="24" font-weight="900" fill="#dc2626" text-anchor="middle">よくできました</text>
+        </svg>
+        <div id="hanamaruMsg" style="font-size:1.5rem; font-weight:900; color:#dc2626; margin:8px 0;">できた！はなまる</div>
+        <div style="display:flex; gap:10px;">
+          <button class="btn btn-primary" id="btnNextCharStamp" style="font-size:1.05rem; padding:10px 18px;">つぎへ ➔</button>
+          <button class="btn" id="btnReplayCharStamp">もう一度 🔄</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="tool-card">
+        <button class="tool-btn" id="btnPrev"><span>⬅️</span>前の文字</button>
+        <button class="tool-btn" id="btnNext"><span>➡️</span>次の文字</button>
+      </div>
+      <div class="tool-card">
+        <button class="tool-btn" id="btnSkip"><span>⏩</span>一画パス</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ご褒美メディア再生オーバーレイ -->
+  <div class="reward-overlay" id="rewardOverlay">
+    <button class="reward-exit-btn" id="btnRewardExit" title="2秒長押しで閉じる">もどる（長押し）</button>
+    <div class="reward-title" id="rewardTitle">🎉 ぜんぶ できた！ ごほうびタイム 🎉</div>
+    <div class="reward-media-box" id="rewardMediaBox"></div>
+    <div style="display:flex; gap:12px;">
+      <button class="btn btn-primary" id="btnRewardRestart" style="font-size:1.15rem; padding:12px 24px;">🔄 もういっかい なぞる</button>
+    </div>
+  </div>
+
+  <!-- Select Modal -->
+  <div class="modal-overlay" id="modalSelect">
+    <div class="modal">
+      <div class="modal-head">
+        <span>📖 お題の文字をえらぶ</span>
+        <button class="btn" id="btnCloseSelect">✕</button>
+      </div>
+      <div class="modal-body">
+        <div>
+          <label style="font-weight:700; font-size:0.9rem; display:block; margin-bottom:6px;">✍️ 好きな文字・言葉を入力（名前、熟語など）</label>
+          <div style="font-size:0.8rem; color:#64748b; margin-bottom:6px;">※「、」や「,」やスペースで区切ると、複数問の課題セットとして登録できます</div>
+          <div class="input-box">
+            <input type="text" class="text-input" id="customInput" placeholder="例：あいう、かきく、やま" maxlength="100">
+            <button class="btn btn-primary" id="btnApplyCustom">セット</button>
+            <button class="btn" id="btnAddWordToList">➕ 追加</button>
+          </div>
+        </div>
+        <div id="wordQueueBox" style="background:#f8fafc; border:2px solid #e2e8f0; border-radius:12px; padding:8px; display:none;">
+          <div style="font-size:0.82rem; font-weight:900; color:#334155; margin-bottom:6px;">📋 現在の課題セット（<span id="wordQueueCount">0</span>問）</div>
+          <div id="wordQueueList" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+        </div>
+        <hr style="border:none; border-top:1px solid #e2e8f0;">
+        <div class="tab-bar" id="tabBar">
+          <button class="tab-btn active" data-tab="hiragana">ひらがな</button>
+          <button class="tab-btn" data-tab="katakana">カタカナ</button>
+          <button class="tab-btn" data-tab="kanji1">小1 漢字</button>
+          <button class="tab-btn" data-tab="kanji2">小2 漢字</button>
+          <button class="tab-btn" data-tab="numbers">すうじ</button>
+        </div>
+        <div class="char-grid" id="charGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-overlay" id="modalSettings">
+    <div class="modal" style="max-width:540px;">
+      <div class="modal-head">
+        <span>⚙️ 先生用設定（ご褒美・見通し・判定）</span>
+        <button class="btn" id="btnCloseSettings">✕</button>
+      </div>
+      <div class="modal-body">
+        <!-- ご褒美プレイリスト設定 -->
+        <div style="background:#fffbeb; border:2px solid #fcd34d; border-radius:14px; padding:12px;">
+          <label style="font-weight:900; font-size:0.95rem; color:#92400e; display:block; margin-bottom:8px;">🎁 ご褒美メディア設定（MP4動画・MP3音楽など複数OK）</label>
+          <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+            <input type="file" id="rewardFileInput" accept="video/*,audio/*" multiple style="display:none;">
+            <button class="btn btn-primary" id="btnAddRewardFiles">➕ 動画・音楽を追加</button>
+            <select class="text-input" id="rewardOrderSelect" style="max-width:160px; padding:6px;">
+              <option value="seq">順番に再生</option>
+              <option value="rand">ランダム再生</option>
+            </select>
+          </div>
+          <div class="playlist-box" id="rewardPlaylist">
+            <div style="color:#64748b; font-size:0.85rem; text-align:center; padding:8px;">まだファイルが登録されていません</div>
+          </div>
+          <div style="margin-top:8px; display:flex; gap:8px; align-items:center;">
+            <label style="font-size:0.85rem; font-weight:700; white-space:nowrap;">ゴール表示:</label>
+            <input type="text" class="text-input" id="goalLabelInput" value="🎬 どうが" placeholder="例: 🍞 アンパンマン" style="padding:6px 10px; font-size:0.9rem;">
+          </div>
+        </div>
+
+        <!-- 判定設定 -->
+        <div>
+          <label style="font-weight:700; font-size:0.9rem; display:block; margin-bottom:6px;">🎯 判定の厳しさプリセット</label>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
+            <button class="btn set-strict btn-primary" data-level="easy">🌱 甘口<br><small>やさしい</small></button>
+            <button class="btn set-strict" data-level="normal">⭐ ふつう<br><small>標準</small></button>
+            <button class="btn set-strict" data-level="strict">🔥 辛口<br><small>美文字</small></button>
+          </div>
+        </div>
+        <div>
+          <div style="display:flex; justify-content:space-between; font-weight:700; font-size:0.88rem; margin-bottom:4px;">
+            <span>線のブレ許容幅</span><span id="lblTol">38px</span>
+          </div>
+          <input type="range" class="slider" id="sldTol" min="14" max="55" value="38">
+        </div>
+        <div>
+          <div style="display:flex; justify-content:space-between; font-weight:700; font-size:0.88rem; margin-bottom:4px;">
+            <span>塗りつぶし・書き殴り検知</span><span id="lblFill">2.2倍まで</span>
+          </div>
+          <input type="range" class="slider" id="sldFill" min="12" max="30" value="22">
+        </div>
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+          <button class="btn btn-primary" id="btnStartFocusNow">🔒 シンプル画面モードで開始</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function() {
+    'use strict';
+
+    // 1. Web Audio Synthesizer
+    class Sound {
+      constructor() { this.ctx = null; this.on = true; }
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(()=>{});
+      }
+      success() {
+        if (!this.on) return; this.init(); if (!this.ctx) return;
+        try {
+          const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = 'sine'; o.frequency.setValueAtTime(523.25, t); o.frequency.setValueAtTime(783.99, t + 0.08);
+          g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+          o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + 0.3);
+        } catch(e){}
+      }
+      fail() {
+        if (!this.on) return; this.init(); if (!this.ctx) return;
+        try {
+          const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = 'triangle'; o.frequency.setValueAtTime(329.63, t); o.frequency.linearRampToValueAtTime(261.63, t + 0.2);
+          g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+          o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + 0.25);
+        } catch(e){}
+      }
+      complete() {
+        if (!this.on) return; this.init(); if (!this.ctx) return;
+        try {
+          const t = this.ctx.currentTime;
+          [523.25, 659.25, 783.99, 1046.50].forEach((f, i) => {
+            const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+            o.type = 'triangle'; o.frequency.setValueAtTime(f, t + i * 0.09);
+            g.gain.setValueAtTime(0.18, t + i * 0.09); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.09 + 0.6);
+            o.connect(g); g.connect(this.ctx.destination); o.start(t + i * 0.09); o.stop(t + i * 0.09 + 0.6);
+          });
+        } catch(e){}
+      }
+    }
+    const sound = new Sound();
+
+    // 2. Preset Lists
+    const PRESETS = {
+      hiragana: 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん'.split(''),
+      katakana: 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン'.split(''),
+      kanji1: '一二三四五六七八九十百千上下左右中大小月日年早木林森山川土空田天生花草犬虫音町村男女子目耳手足見立休言字学校文本日名正水火'.split(''),
+      kanji2: '引羽雲園遠何科夏家歌画会回海絵外角楽活間丸岩顔汽記帰弓牛魚京強教近兄形計元原戸古午後語工公広交光考行'.split(''),
+      numbers: ['1','2','3','4','5','6','7','8','9','0']
+    };
+
+    // 3. Official KanjiVG Stroke Vector Loader
+    class StrokeLoader {
+      constructor() { this.cache = new Map(); }
+      getHex(ch) { return ch.codePointAt(0).toString(16).padStart(5, '0'); }
+      async load(ch) {
+        if (this.cache.has(ch)) return this.cache.get(ch);
+        const k = `kvg_${ch}`;
+        try {
+          const local = localStorage.getItem(k);
+          if (local) {
+            const p = JSON.parse(local);
+            if (Array.isArray(p) && p.length > 0) { this.cache.set(ch, p); return p; }
+          }
+        } catch(e) {}
+
+        const hex = this.getHex(ch);
+        const urls = [
+          `https://cdn.jsdelivr.net/gh/KanjiVG/kanjivg@master/kanji/${hex}.svg`,
+          `https://raw.githubusercontent.com/KanjiVG/kanjivg/master/kanji/${hex}.svg`,
+          `https://unpkg.com/kanjivg@latest/kanji/${hex}.svg`
+        ];
+
+        for (const u of urls) {
+          try {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 2500);
+            const res = await fetch(u, { cache: 'force-cache', signal: controller.signal });
+            clearTimeout(timer);
+            if (res.ok) {
+              const txt = await res.text();
+              const doc = new DOMParser().parseFromString(txt, 'image/svg+xml');
+              const paths = Array.from(doc.querySelectorAll('path[d]'))
+                .filter(p => !((p.getAttribute('id') || '').includes('StrokeNumbers')))
+                .map(p => p.getAttribute('d'));
+              if (paths.length > 0) {
+                this.cache.set(ch, paths);
+                try { localStorage.setItem(k, JSON.stringify(paths)); } catch(e) {}
+                return paths;
+              }
+            }
+          } catch(e) {}
+        }
+        return ["M25,25 L85,85", "M85,25 L25,85"];
+      }
+    }
+    const loader = new StrokeLoader();
+
+    // 4. SVG Curve Sampler
+    function samplePath(dStr, w, h, ox = 0, oy = 0) {
+      const margin = Math.min(w, h) * 0.12, area = Math.min(w, h) - margin * 2, scale = area / 109;
+      try {
+        const pEl = document.getElementById('svgHelperPath');
+        if (pEl && pEl.getTotalLength) {
+          pEl.setAttribute('d', dStr);
+          const L = pEl.getTotalLength();
+          if (L > 0) {
+            const count = Math.max(30, Math.ceil(L * scale / 2));
+            const pts = [];
+            for (let i = 0; i <= count; i++) {
+              const pt = pEl.getPointAtLength((i / count) * L);
+              pts.push({ x: ox + margin + pt.x * scale, y: oy + margin + pt.y * scale });
+            }
+            return pts;
+          }
+        }
+      } catch(e) {}
+      return parsePathMath(dStr, scale, margin, ox, oy);
+    }
+
+    function parsePathMath(dStr, scale, offset, ox = 0, oy = 0) {
+      const tokens = dStr.match(/([a-df-z]|[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?)/gi) || [];
+      let cx = 0, cy = 0, lx = 0, ly = 0, lastCmd = '', i = 0;
+      const pts = [];
+      const num = () => parseFloat(tokens[i++]);
+
+      while (i < tokens.length) {
+        const tok = tokens[i++];
+        if (/^[a-df-z]$/i.test(tok)) lastCmd = tok;
+        else i--;
+        const cmd = lastCmd, rel = (cmd === cmd.toLowerCase()), type = cmd.toUpperCase();
+
+        if (type === 'M') {
+          cx = num() + (rel ? cx : 0); cy = num() + (rel ? cy : 0);
+          pts.push({ x: ox + offset + cx * scale, y: oy + offset + cy * scale });
+          lastCmd = rel ? 'l' : 'L';
+        } else if (type === 'L' || type === 'H' || type === 'V') {
+          let nx = cx, ny = cy;
+          if (type === 'L') { nx = num() + (rel ? cx : 0); ny = num() + (rel ? cy : 0); }
+          else if (type === 'H') nx = num() + (rel ? cx : 0);
+          else if (type === 'V') ny = num() + (rel ? cy : 0);
+          for (let s = 1; s <= 10; s++) {
+            const t = s / 10;
+            pts.push({ x: ox + offset + (cx + t*(nx-cx))*scale, y: oy + offset + (cy + t*(ny-cy))*scale });
+          }
+          cx = nx; cy = ny;
+        } else if (type === 'C' || type === 'S') {
+          let cp1x = cx, cp1y = cy;
+          if (type === 'C') { cp1x = num() + (rel ? cx : 0); cp1y = num() + (rel ? cy : 0); }
+          else if ('CS'.includes(lastCmd.toUpperCase())) { cp1x = 2*cx - lx; cp1y = 2*cy - ly; }
+          const cp2x = num() + (rel ? cx : 0), cp2y = num() + (rel ? cy : 0);
+          const ex = num() + (rel ? cx : 0), ey = num() + (rel ? cy : 0);
+          for (let s = 1; s <= 20; s++) {
+            const t = s / 20, mt = 1 - t;
+            const x = mt*mt*mt*cx + 3*mt*mt*t*cp1x + 3*mt*t*t*cp2x + t*t*t*ex;
+            const y = mt*mt*mt*cy + 3*mt*mt*t*cp1y + 3*mt*t*t*cp2y + t*t*t*ey;
+            pts.push({ x: ox + offset + x * scale, y: oy + offset + y * scale });
+          }
+          lx = cp2x; ly = cp2y; cx = ex; cy = ey;
+        }
+      }
+      return pts;
+    }
+
+    // 5. Stroke Evaluator（視写・途中離脱に配慮）
+    function evaluateStroke(targetPts, userPts, cfg) {
+      if (!userPts || userPts.length < 3) return { pass: false, msg: 'もう少し長く書いてみよう' };
+      const d = (p1, p2) => Math.hypot(p1.x - p2.x, p1.y - p2.y);
+      let tLen = 0, uLen = 0;
+      for (let i = 0; i < targetPts.length - 1; i++) tLen += d(targetPts[i], targetPts[i+1]);
+      for (let i = 0; i < userPts.length - 1; i++) uLen += d(userPts[i], userPts[i+1]);
+
+      const dStart = d(userPts[0], targetPts[0]), dEnd = d(userPts[userPts.length-1], targetPts[targetPts.length-1]);
+      const dRevS = d(userPts[0], targetPts[targetPts.length-1]), dRevE = d(userPts[userPts.length-1], targetPts[0]);
+      if (dRevS < dStart && dRevE < dEnd) return { pass: false, msg: 'なぞる向きが逆です（赤い丸から書こう）' };
+      if (dStart > cfg.startTol) return { pass: false, msg: '赤い丸から書きはじめよう' };
+      if (dEnd > cfg.startTol * 1.15) return { pass: false, msg: '最後までなぞろう' };
+
+      const ratio = uLen / Math.max(1, tLen);
+      if (ratio > cfg.maxRatio) return { pass: false, msg: '一筆でスッと書いてみよう' };
+      if (ratio < 0.45) return { pass: false, msg: '線が途中で終わっています' };
+
+      let valid = 0, minP = 1, maxP = 0;
+      for (const u of userPts) {
+        let minDist = Infinity, pRatio = 0, cAcc = 0;
+        for (let j = 0; j < targetPts.length - 1; j++) {
+          const v = targetPts[j], w = targetPts[j+1], sl = d(v, w);
+          const l2 = (v.x - w.x)**2 + (v.y - w.y)**2;
+          let t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((u.x-v.x)*(w.x-v.x) + (u.y-v.y)*(w.y-v.y))/l2));
+          const projDist = d(u, { x: v.x + t*(w.x-v.x), y: v.y + t*(w.y-v.y) });
+          if (projDist < minDist) { minDist = projDist; pRatio = (cAcc + t*sl) / Math.max(1, tLen); }
+          cAcc += sl;
+        }
+        if (minDist <= cfg.dev) valid++;
+        if (pRatio < minP) minP = pRatio;
+        if (pRatio > maxP) maxP = pRatio;
+      }
+      if (valid / userPts.length < cfg.validRatio) return { pass: false, msg: '水色の線の上をなぞってみよう' };
+      if ((maxP - minP) < cfg.minCoverage) return { pass: false, msg: '最後までしっかりなぞろう' };
+
+      return { pass: true, msg: 'じょうず！' };
+    }
+
+    // 6. Main App Controller
+    class App {
+      constructor() {
+        this.word = 'あいう';
+        this.wordList = ['あいう']; // 複数問の課題リスト
+        this.wIdx = 0;              // 現在の問題インデックス
+        this.completedWords = new Set(); // 完了した問題インデックス
+        this.chars = Array.from(this.word);
+        this.completedSet = new Set();
+        this.cIdx = 0;
+        this.strokes = [];
+        this.allStrokes = []; // 単語・文章モード用の全文字ストローク配列
+        this.viewMode = 'single'; // 'single' | 'word'
+        this.sIdx = 0;
+        this.drawing = [];
+        this.isDown = false;
+        this.showGrid = true;
+        this.showGuide = true;
+        this.currentCategoryTab = 'hiragana';
+        this.animId = null;
+
+        // 教師用ロック状態
+        this.isFocusMode = false;
+
+        // ご褒美プレイリスト
+        this.rewardFiles = []; // { name, url, type }
+        this.rewardIndex = 0;
+        this.goalLabel = '🎬 どうが';
+
+        // 初期値を「甘口（ブレ許容広め）」に設定
+        this.level = 'easy';
+        this.params = {
+          easy: { dev: 38, startTol: 48, maxRatio: 2.2, validRatio: 0.72, minCoverage: 0.65 },
+          normal: { dev: 26, startTol: 32, maxRatio: 1.6, validRatio: 0.85, minCoverage: 0.80 },
+          strict: { dev: 16, startTol: 20, maxRatio: 1.3, validRatio: 0.92, minCoverage: 0.90 }
+        };
+
+        this.stage = document.getElementById('stage');
+        this.tplCanvas = document.getElementById('templateCanvas');
+        this.drwCanvas = document.getElementById('drawCanvas');
+        this.anmCanvas = document.getElementById('animCanvas');
+        this.tplCtx = this.tplCanvas.getContext('2d');
+        this.drwCtx = this.drwCanvas.getContext('2d');
+        this.anmCtx = this.anmCanvas.getContext('2d');
+        this.toast = document.getElementById('toast');
+        this.hanamaru = document.getElementById('hanamaru');
+
+        this.bindEvents();
+        this.bindLockButton();
+        this.renderCategory('hiragana');
+        this.resize();
+        window.addEventListener('resize', () => { this.resize(); this.render(); });
+        this.setWord(this.word);
+      }
+
+      resize() {
+        const r = this.stage.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+        const w = r.width || 460, h = r.height || 460;
+        [this.tplCanvas, this.drwCanvas, this.anmCanvas].forEach(c => {
+          c.width = w * dpr; c.height = h * dpr;
+          const ctx = c.getContext('2d'); ctx.setTransform(1,0,0,1,0,0); ctx.scale(dpr, dpr);
+        });
+        this.W = w; this.H = h;
+      }
+
+      async setWord(w) {
+        if (!w || !w.trim()) return;
+        const parsed = w.split(/[、,，\s]+/).map(s => s.trim()).filter(Boolean);
+        if (parsed.length === 0) return;
+        this.wordList = parsed;
+        this.wIdx = 0;
+        this.completedWords.clear();
+        this.word = this.wordList[0];
+        this.chars = Array.from(this.word);
+        this.completedSet.clear();
+        this.cIdx = 0;
+        this.renderWordQueue();
+        this.renderTimeline();
+        await this.loadChar();
+      }
+
+      addWordToList(w) {
+        if (!w || !w.trim()) return;
+        const parsed = w.split(/[、,，\s]+/).map(s => s.trim()).filter(Boolean);
+        if (parsed.length === 0) return;
+        this.wordList.push(...parsed);
+        this.renderWordQueue();
+        this.renderTimeline();
+        this.showToast(`${parsed.length}問を追加しました（全${this.wordList.length}問）`, 'success');
+      }
+
+      renderWordQueue() {
+        const box = document.getElementById('wordQueueBox');
+        const list = document.getElementById('wordQueueList');
+        const cnt = document.getElementById('wordQueueCount');
+        if (!box || !list || !cnt) return;
+        if (this.wordList.length <= 1) {
+          box.style.display = 'none';
+          return;
+        }
+        box.style.display = 'block';
+        cnt.textContent = this.wordList.length;
+        list.innerHTML = '';
+        this.wordList.forEach((w, i) => {
+          const pill = document.createElement('div');
+          pill.style.cssText = 'display:inline-flex; align-items:center; gap:4px; background:#ffffff; border:2px solid #cbd5e1; border-radius:999px; padding:3px 10px; font-size:0.85rem; font-weight:700;';
+          if (i === this.wIdx) pill.style.borderColor = '#2563eb';
+          pill.innerHTML = `<span>${i + 1}. ${w}</span>`;
+          const del = document.createElement('button');
+          del.textContent = '✕';
+          del.style.cssText = 'border:none; background:none; color:#dc2626; font-weight:900; cursor:pointer; padding:0 2px;';
+          del.onclick = () => {
+            if (this.wordList.length <= 1) return;
+            this.wordList.splice(i, 1);
+            if (this.wIdx >= this.wordList.length) this.wIdx = this.wordList.length - 1;
+            this.word = this.wordList[this.wIdx];
+            this.chars = Array.from(this.word);
+            this.cIdx = 0;
+            this.completedSet.clear();
+            this.renderWordQueue();
+            this.loadChar();
+          };
+          pill.appendChild(del);
+          list.appendChild(pill);
+        });
+      }
+
+      // 終わりの見通しタイムラインバー描画
+      renderTimeline() {
+        const bar = document.getElementById('timelineBar');
+        bar.innerHTML = '';
+
+        // 複数問ある場合は「問題ごと」に見通しを表示
+        if (this.wordList.length > 1) {
+          this.wordList.forEach((w, i) => {
+            const step = document.createElement('div');
+            let cls = 'tl-step';
+            let icon = '⬜';
+            if (this.completedWords.has(i)) { cls += ' done'; icon = '⭐'; }
+            else if (i === this.wIdx) { cls += ' active'; icon = '✏️'; }
+            step.className = cls;
+            step.textContent = `${icon} ${w}`;
+            step.onclick = () => {
+              if (this.isFocusMode) return;
+              if (this.wIdx !== i) {
+                this.wIdx = i;
+                this.word = this.wordList[i];
+                this.chars = Array.from(this.word);
+                this.completedSet.clear();
+                this.cIdx = 0;
+                this.renderWordQueue();
+                this.loadChar();
+              }
+            };
+            bar.appendChild(step);
+
+            const arrow = document.createElement('span');
+            arrow.className = 'tl-arrow';
+            arrow.textContent = '→';
+            bar.appendChild(arrow);
+          });
+        } else {
+          // 1問だけの時は「文字ごと」に見通しを表示
+          this.chars.forEach((ch, i) => {
+            const step = document.createElement('div');
+            let cls = 'tl-step';
+            let icon = '⬜';
+            if (this.completedSet.has(i)) { cls += ' done'; icon = '⭐'; }
+            else if (i === this.cIdx) { cls += ' active'; icon = '✏️'; }
+            step.className = cls;
+            step.textContent = `${icon} ${ch}`;
+            step.onclick = () => {
+              if (this.isFocusMode) return;
+              if (this.cIdx !== i) { this.cIdx = i; this.renderTimeline(); this.loadChar(); }
+            };
+            bar.appendChild(step);
+
+            const arrow = document.createElement('span');
+            arrow.className = 'tl-arrow';
+            arrow.textContent = '→';
+            bar.appendChild(arrow);
+          });
+        }
+
+        const goal = document.createElement('div');
+        goal.className = 'tl-goal';
+        goal.textContent = this.goalLabel || '🎁 ごほうび';
+        bar.appendChild(goal);
+      }
+
+      async loadChar() {
+        this.hanamaru.classList.remove('show');
+        this.stopAnim();
+        if (this.viewMode === 'word') {
+          this.allStrokes = await Promise.all(this.chars.map(ch => loader.load(ch)));
+          this.strokes = this.allStrokes[this.cIdx] || [];
+        } else {
+          const ch = this.chars[this.cIdx];
+          this.strokes = await loader.load(ch);
+        }
+        this.sIdx = 0;
+        this.drawing = [];
+        document.getElementById('curStroke').textContent = 1;
+        document.getElementById('totalStroke').textContent = this.strokes.length;
+        this.renderTimeline();
+        this.render();
+      }
+
+      // 各文字の描画ボックス（座標・サイズ）を計算
+      getCharBox(i) {
+        if (this.viewMode !== 'word' || this.chars.length <= 1) {
+          return { x: 0, y: 0, size: Math.min(this.W, this.H) };
+        }
+        const n = this.chars.length;
+        const pad = 16;
+        const cols = n <= 5 ? n : Math.ceil(n / 2);
+        const rows = n <= 5 ? 1 : 2;
+        const cellW = (this.W - pad * 2) / cols;
+        const cellH = (this.H - pad * 2) / rows;
+        const size = Math.min(cellW, cellH);
+        const totalW = size * cols;
+        const totalH = size * rows;
+        const startX = (this.W - totalW) / 2;
+        const startY = (this.H - totalH) / 2;
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        return { x: startX + col * size, y: startY + row * size, size };
+      }
+
+      render() {
+        const ctx = this.tplCtx;
+        ctx.clearRect(0, 0, this.W, this.H);
+        if (!this.strokes || this.strokes.length === 0) return;
+
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+        // 単語・文章モード時はマス目と全文字を描画
+        if (this.viewMode === 'word' && this.allStrokes.length === this.chars.length) {
+          this.chars.forEach((ch, ci) => {
+            const box = this.getCharBox(ci);
+            const isActive = ci === this.cIdx;
+            const isDone = this.completedSet.has(ci) || ci < this.cIdx;
+
+            if (this.showGrid) {
+              ctx.strokeStyle = isActive ? '#2563eb' : '#cbd5e1';
+              ctx.lineWidth = isActive ? 3 : 2;
+              ctx.strokeRect(box.x + 4, box.y + 4, box.size - 8, box.size - 8);
+              ctx.beginPath();
+              ctx.setLineDash([4, 4]);
+              ctx.strokeStyle = '#94a3b8';
+              ctx.lineWidth = 1;
+              ctx.moveTo(box.x + box.size / 2, box.y + 4);
+              ctx.lineTo(box.x + box.size / 2, box.y + box.size - 4);
+              ctx.moveTo(box.x + 4, box.y + box.size / 2);
+              ctx.lineTo(box.x + box.size - 4, box.y + box.size / 2);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+
+            const sList = this.allStrokes[ci] || [];
+            sList.forEach((d, si) => {
+              const pts = samplePath(d, box.size, box.size, box.x, box.y);
+              if (pts.length === 0) return;
+              ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+              for (let j = 1; j < pts.length; j++) ctx.lineTo(pts[j].x, pts[j].y);
+
+              const lw = Math.max(6, box.size * 0.045);
+              if (isDone || (isActive && si < this.sIdx)) {
+                ctx.strokeStyle = '#1e293b'; ctx.lineWidth = lw; ctx.stroke();
+              } else if (isActive && si === this.sIdx) {
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)'; ctx.lineWidth = lw + 4; ctx.stroke();
+                ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
+                if (this.showGuide) {
+                  const sp = pts[0];
+                  ctx.beginPath(); ctx.arc(sp.x, sp.y, 10, 0, Math.PI*2); ctx.fillStyle = 'rgba(239,68,68,0.25)'; ctx.fill();
+                  ctx.beginPath(); ctx.arc(sp.x, sp.y, 6, 0, Math.PI*2); ctx.fillStyle = '#dc2626'; ctx.fill();
+                }
+              } else {
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)'; ctx.lineWidth = lw; ctx.stroke();
+              }
+            });
+          });
+        } else {
+          // 1文字モード（従来通り）
+          this.strokes.forEach((d, i) => {
+            const pts = samplePath(d, this.W, this.H);
+            if (pts.length === 0) return;
+
+            ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+            for (let j = 1; j < pts.length; j++) ctx.lineTo(pts[j].x, pts[j].y);
+
+            if (i < this.sIdx) {
+              ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 14; ctx.stroke();
+            } else if (i === this.sIdx) {
+              ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)'; ctx.lineWidth = 18; ctx.stroke();
+              ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.stroke(); ctx.setLineDash([]);
+              if (this.showGuide && pts.length > 0) {
+                const sp = pts[0];
+                ctx.beginPath(); ctx.arc(sp.x, sp.y, 14, 0, Math.PI*2); ctx.fillStyle = 'rgba(239,68,68,0.25)'; ctx.fill();
+                ctx.beginPath(); ctx.arc(sp.x, sp.y, 8, 0, Math.PI*2); ctx.fillStyle = '#dc2626'; ctx.fill();
+                ctx.beginPath(); ctx.arc(sp.x - 18, sp.y - 18, 12, 0, Math.PI*2); ctx.fillStyle = '#2563eb'; ctx.fill();
+                ctx.fillStyle = '#ffffff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(i + 1, sp.x - 18, sp.y - 18);
+              }
+            } else {
+              ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)'; ctx.lineWidth = 14; ctx.stroke();
+            }
+          });
+        }
+
+        const dCtx = this.drwCtx;
+        dCtx.clearRect(0, 0, this.W, this.H);
+        if (this.drawing.length > 0) {
+          const box = this.getCharBox(this.cIdx);
+          const lw = this.viewMode === 'word' ? Math.max(6, box.size * 0.045) : 14;
+          dCtx.lineCap = 'round'; dCtx.lineJoin = 'round'; dCtx.lineWidth = lw; dCtx.strokeStyle = '#1e293b';
+          if (this.drawing.length === 1) {
+            dCtx.beginPath(); dCtx.arc(this.drawing[0].x, this.drawing[0].y, lw / 2, 0, Math.PI*2); dCtx.fillStyle = '#1e293b'; dCtx.fill();
+          } else {
+            dCtx.beginPath(); dCtx.moveTo(this.drawing[0].x, this.drawing[0].y);
+            for (let k = 1; k < this.drawing.length; k++) dCtx.lineTo(this.drawing[k].x, this.drawing[k].y);
+            dCtx.stroke();
+          }
+        }
+      }
+
+      getPos(e) {
+        const r = this.drwCanvas.getBoundingClientRect();
+        return { x: e.clientX - r.left, y: e.clientY - r.top };
+      }
+
+      checkStroke() {
+        if (this.sIdx >= this.strokes.length) { this.drawing = []; this.render(); return; }
+        const box = this.getCharBox(this.cIdx);
+        const targetPts = samplePath(this.strokes[this.sIdx], box.size, box.size, box.x, box.y);
+        const res = evaluateStroke(targetPts, this.drawing, this.params[this.level]);
+        this.drawing = [];
+        if (res.pass) {
+          sound.success();
+          this.sIdx++;
+          document.getElementById('curStroke').textContent = Math.min(this.sIdx + 1, this.strokes.length);
+          this.showToast(res.msg, 'success');
+          if (this.sIdx >= this.strokes.length) this.onCharComplete();
+        } else {
+          sound.fail();
+          this.showToast(res.msg, 'error');
+        }
+        this.render();
+      }
+
+      onCharComplete() {
+        this.completedSet.add(this.cIdx);
+        this.renderTimeline();
+        const isWordDone = this.cIdx >= this.chars.length - 1;
+        const isAllWordsDone = this.wIdx >= this.wordList.length - 1;
+
+        // 単語・文章モードで途中の文字が終わった場合は、はなまるを出さず自動で次の文字へ
+        if (this.viewMode === 'word' && !isWordDone) {
+          sound.success();
+          this.cIdx++;
+          this.loadChar();
+          return;
+        }
+
+        if (isWordDone) {
+          this.completedWords.add(this.wIdx);
+          this.renderTimeline();
+        }
+
+        sound.complete();
+        const msgEl = document.getElementById('hanamaruMsg');
+        const nextBtn = document.getElementById('btnNextCharStamp');
+        if (isWordDone && isAllWordsDone) {
+          msgEl.textContent = `🎉 ぜんぶ できた！`;
+          nextBtn.textContent = `${this.goalLabel} をみる ➔`;
+          if (this.rewardFiles.length > 0) {
+            setTimeout(() => {
+              if (this.hanamaru.classList.contains('show')) this.openReward();
+            }, 1200);
+          }
+        } else if (isWordDone) {
+          msgEl.textContent = `⭐ ${this.wIdx + 1}もんめ クリア！`;
+          nextBtn.textContent = 'つぎの もんだい ➔';
+        } else {
+          msgEl.textContent = '合格！はなまる';
+          nextBtn.textContent = 'つぎの文字 ➔';
+        }
+        this.hanamaru.classList.add('show');
+      }
+
+      openReward() {
+        this.hanamaru.classList.remove('show');
+        const overlay = document.getElementById('rewardOverlay');
+        const box = document.getElementById('rewardMediaBox');
+        const title = document.getElementById('rewardTitle');
+        box.innerHTML = '';
+
+        if (this.rewardFiles.length === 0) {
+          title.textContent = '🎉 ぜんぶ できた！ すごいね！ 🎉';
+          box.innerHTML = `<div class="reward-audio-card"><div class="reward-audio-icon">🏆</div><div style="font-size:1.3rem; font-weight:900;">よくがんばりました！</div></div>`;
+        } else {
+          const order = document.getElementById('rewardOrderSelect').value;
+          let idx = this.rewardIndex;
+          if (order === 'rand') idx = Math.floor(Math.random() * this.rewardFiles.length);
+          const item = this.rewardFiles[idx % this.rewardFiles.length];
+          this.rewardIndex = (idx + 1) % this.rewardFiles.length;
+          this.renderPlaylist();
+
+          title.textContent = `🎉 ごほうびタイム：${item.name.replace(/\.[^/.]+$/, '')}`;
+          if (item.type.startsWith('video/')) {
+            const v = document.createElement('video');
+            v.src = item.url;
+            v.controls = true;
+            v.autoplay = true;
+            v.playsInline = true;
+            box.appendChild(v);
+            v.play().catch(()=>{});
+          } else {
+            box.innerHTML = `<div class="reward-audio-card"><div class="reward-audio-icon">🎵</div><div style="font-size:1.2rem; font-weight:700;">${item.name.replace(/\.[^/.]+$/, '')}</div></div>`;
+            const a = document.createElement('audio');
+            a.src = item.url;
+            a.controls = true;
+            a.autoplay = true;
+            a.style.marginTop = '12px';
+            box.querySelector('.reward-audio-card').appendChild(a);
+            a.play().catch(()=>{});
+          }
+        }
+        overlay.classList.add('open');
+      }
+
+      closeReward(restart = false) {
+        const overlay = document.getElementById('rewardOverlay');
+        const box = document.getElementById('rewardMediaBox');
+        const media = box.querySelector('video, audio');
+        if (media) { media.pause(); media.src = ''; }
+        box.innerHTML = '';
+        overlay.classList.remove('open');
+        if (restart) {
+          this.completedWords.clear();
+          this.wIdx = 0;
+          this.word = this.wordList[0];
+          this.chars = Array.from(this.word);
+          this.completedSet.clear();
+          this.cIdx = 0;
+          this.renderWordQueue();
+          this.loadChar();
+        }
+      }
+
+      playDemo() {
+        this.stopAnim();
+        if (this.sIdx >= this.strokes.length) return;
+        const box = this.getCharBox(this.cIdx);
+        const pts = samplePath(this.strokes[this.sIdx], box.size, box.size, box.x, box.y);
+        if (pts.length < 2) return;
+        let idx = 0;
+        const ctx = this.anmCtx;
+        const step = () => {
+          ctx.clearRect(0, 0, this.W, this.H);
+          const end = Math.min(pts.length, Math.floor(idx));
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < end; i++) ctx.lineTo(pts[i].x, pts[i].y);
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.stroke();
+          if (end > 0) {
+            const p = pts[end - 1];
+            ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, Math.PI * 2); ctx.fillStyle = '#ea580c'; ctx.fill();
+          }
+          idx += Math.max(0.8, pts.length / 45);
+          if (idx < pts.length + 10) {
+            this.animId = requestAnimationFrame(step);
+          } else {
+            ctx.clearRect(0, 0, this.W, this.H);
+            this.animId = null;
+          }
+        };
+        this.animId = requestAnimationFrame(step);
+      }
+
+      stopAnim() {
+        if (this.animId) { cancelAnimationFrame(this.animId); this.animId = null; }
+        this.anmCtx.clearRect(0, 0, this.W || 500, this.H || 500);
+      }
+
+      showToast(msg, type = '') {
+        this.toast.textContent = msg;
+        this.toast.className = `toast show ${type}`;
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => this.toast.classList.remove('show'), 2200);
+      }
+
+      renderCategory(tab) {
+        this.currentCategoryTab = tab;
+        const grid = document.getElementById('charGrid');
+        grid.innerHTML = '';
+        (PRESETS[tab] || []).forEach(ch => {
+          const b = document.createElement('button');
+          b.className = 'char-card';
+          b.textContent = ch;
+          b.onclick = () => {
+            this.setWord(ch);
+            document.getElementById('modalSelect').classList.remove('open');
+          };
+          grid.appendChild(b);
+        });
+      }
+
+      renderPlaylist() {
+        const box = document.getElementById('rewardPlaylist');
+        if (this.rewardFiles.length === 0) {
+          box.innerHTML = `<div style="color:#64748b; font-size:0.85rem; text-align:center; padding:8px;">まだファイルが登録されていません</div>`;
+          return;
+        }
+        box.innerHTML = '';
+        this.rewardFiles.forEach((f, i) => {
+          const row = document.createElement('div');
+          row.className = `playlist-item ${i === this.rewardIndex ? 'next-up' : ''}`;
+          const icon = f.type.startsWith('video/') ? '🎬' : '🎵';
+          const badge = i === this.rewardIndex ? '<span style="color:#2563eb; font-size:0.75rem;">[次]</span> ' : '';
+          row.innerHTML = `<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${badge}${icon} ${f.name}</span>`;
+          const del = document.createElement('button');
+          del.className = 'btn btn-danger';
+          del.style.padding = '2px 8px';
+          del.style.fontSize = '0.75rem';
+          del.textContent = '削除';
+          del.onclick = () => {
+            URL.revokeObjectURL(f.url);
+            this.rewardFiles.splice(i, 1);
+            if (this.rewardIndex >= this.rewardFiles.length) this.rewardIndex = 0;
+            this.renderPlaylist();
+          };
+          row.appendChild(del);
+          box.appendChild(row);
+        });
+      }
+
+      setStrictLevel(lv) {
+        this.level = lv;
+        const badge = document.getElementById('badgeStrict');
+        const labelMap = { easy: '判定: 甘口', normal: '判定: ふつう', strict: '判定: 辛口' };
+        badge.textContent = labelMap[lv];
+        badge.className = `badge ${lv === 'normal' ? '' : lv}`;
+        document.querySelectorAll('.set-strict').forEach(b => {
+          b.classList.toggle('btn-primary', b.dataset.level === lv);
+        });
+        const p = this.params[lv];
+        document.getElementById('sldTol').value = p.dev;
+        document.getElementById('lblTol').textContent = `${p.dev}px`;
+        document.getElementById('sldFill').value = Math.round(p.maxRatio * 10);
+        document.getElementById('lblFill').textContent = `${p.maxRatio.toFixed(1)}倍まで`;
+      }
+
+      bindLockButton() {
+        const btn = document.getElementById('btnLockToggle');
+        const icon = document.getElementById('lockIcon');
+        let timer = null;
+        const startHold = (e) => {
+          e.preventDefault();
+          btn.classList.add('holding');
+          timer = setTimeout(() => {
+            btn.classList.remove('holding');
+            this.isFocusMode = !this.isFocusMode;
+            document.body.classList.toggle('focus-mode', this.isFocusMode);
+            icon.textContent = this.isFocusMode ? '🔒' : '🔓';
+            this.showToast(this.isFocusMode ? 'シンプル画面モードにしました' : '教師用ロックを解除しました', 'success');
+            this.resize();
+            this.render();
+          }, 3000);
+        };
+        const cancelHold = () => {
+          btn.classList.remove('holding');
+          clearTimeout(timer);
+        };
+        btn.addEventListener('pointerdown', startHold);
+        btn.addEventListener('pointerup', cancelHold);
+        btn.addEventListener('pointerleave', cancelHold);
+        btn.addEventListener('pointercancel', cancelHold);
+      }
+
+      bindEvents() {
+        const c = this.drwCanvas;
+        c.addEventListener('pointerdown', e => {
+          e.preventDefault(); sound.init();
+          this.isDown = true;
+          try { c.setPointerCapture(e.pointerId); } catch(err){}
+          this.drawing = [this.getPos(e)];
+          this.render();
+        });
+        c.addEventListener('pointermove', e => {
+          if (!this.isDown) return;
+          e.preventDefault();
+          this.drawing.push(this.getPos(e));
+          this.render();
+        });
+        c.addEventListener('pointerup', e => {
+          if (!this.isDown) return;
+          this.isDown = false;
+          try { c.releasePointerCapture(e.pointerId); } catch(err){}
+          this.checkStroke();
+        });
+        c.addEventListener('pointercancel', () => { this.isDown = false; this.drawing = []; this.render(); });
+
+        document.getElementById('btnDemo').onclick = () => this.playDemo();
+        document.getElementById('btnUndo').onclick = () => {
+          if (this.sIdx > 0) {
+            this.sIdx--; document.getElementById('curStroke').textContent = this.sIdx + 1;
+            this.render(); this.showToast('一画戻しました');
+          }
+        };
+        document.getElementById('btnReset').onclick = () => {
+          this.sIdx = 0; this.drawing = [];
+          document.getElementById('curStroke').textContent = 1;
+          this.render(); this.showToast('最初からやり直します');
+        };
+        document.getElementById('btnGrid').onclick = e => {
+          this.showGrid = !this.showGrid;
+          e.currentTarget.classList.toggle('active', this.showGrid);
+          document.getElementById('gridLayer').style.display = (this.showGrid && this.viewMode === 'single') ? 'block' : 'none';
+          this.render();
+        };
+        document.getElementById('btnModeToggle').onclick = e => {
+          this.viewMode = this.viewMode === 'single' ? 'word' : 'single';
+          e.currentTarget.textContent = this.viewMode === 'single' ? '📝 1文字' : '📖 単語・文';
+          this.stage.classList.toggle('word-mode', this.viewMode === 'word');
+          document.getElementById('gridLayer').style.display = (this.showGrid && this.viewMode === 'single') ? 'block' : 'none';
+          this.resize();
+          this.loadChar();
+          this.showToast(this.viewMode === 'single' ? '1文字モードにしました' : '単語・文章モードにしました');
+        };
+        document.getElementById('btnGuide').onclick = e => {
+          this.showGuide = !this.showGuide;
+          e.currentTarget.classList.toggle('active', this.showGuide);
+          this.render();
+        };
+        document.getElementById('btnPrev').onclick = () => {
+          if (this.cIdx > 0) { this.cIdx--; this.loadChar(); }
+        };
+        document.getElementById('btnNext').onclick = () => {
+          if (this.cIdx < this.chars.length - 1) { this.cIdx++; this.loadChar(); }
+        };
+        document.getElementById('btnSkip').onclick = () => {
+          if (this.sIdx < this.strokes.length) {
+            this.sIdx++;
+            document.getElementById('curStroke').textContent = Math.min(this.sIdx + 1, this.strokes.length);
+            if (this.sIdx >= this.strokes.length) this.onCharComplete();
+            this.render();
+          }
+        };
+
+        document.getElementById('btnNextCharStamp').onclick = () => {
+          if (this.cIdx < this.chars.length - 1) {
+            this.cIdx++;
+            this.loadChar();
+          } else if (this.wIdx < this.wordList.length - 1) {
+            this.wIdx++;
+            this.word = this.wordList[this.wIdx];
+            this.chars = Array.from(this.word);
+            this.completedSet.clear();
+            this.cIdx = 0;
+            this.renderWordQueue();
+            this.loadChar();
+          } else {
+            this.openReward();
+          }
+        };
+        document.getElementById('btnReplayCharStamp').onclick = () => this.loadChar();
+
+        // ご褒美オーバーレイ操作
+        document.getElementById('btnRewardRestart').onclick = () => this.closeReward(true);
+        const exitBtn = document.getElementById('btnRewardExit');
+        let exitTimer = null;
+        exitBtn.addEventListener('pointerdown', () => {
+          exitTimer = setTimeout(() => this.closeReward(false), 1500);
+        });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => {
+          exitBtn.addEventListener(ev, () => clearTimeout(exitTimer));
+        });
+
+        // モーダル・ヘッダー操作
+        document.getElementById('btnSound').onclick = e => {
+          sound.on = !sound.on;
+          e.currentTarget.textContent = sound.on ? '🔊' : '🔇';
+        };
+        document.getElementById('badgeStrict').onclick = () => {
+          const order = ['easy', 'normal', 'strict'];
+          this.setStrictLevel(order[(order.indexOf(this.level) + 1) % 3]);
+        };
+        document.getElementById('btnOpenSelect').onclick = () => document.getElementById('modalSelect').classList.add('open');
+        document.getElementById('btnCloseSelect').onclick = () => document.getElementById('modalSelect').classList.remove('open');
+        document.getElementById('btnApplyCustom').onclick = () => {
+          const val = document.getElementById('customInput').value;
+          if (val.trim()) {
+            this.setWord(val);
+            document.getElementById('customInput').value = '';
+            document.getElementById('modalSelect').classList.remove('open');
+          }
+        };
+        document.getElementById('btnAddWordToList').onclick = () => {
+          const val = document.getElementById('customInput').value;
+          if (val.trim()) {
+            this.addWordToList(val);
+            document.getElementById('customInput').value = '';
+          }
+        };
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.onclick = () => {
+            document.querySelectorAll('.tab-btn').forEach(x => x.classList.remove('active'));
+            b.classList.add('active');
+            this.renderCategory(b.dataset.tab);
+          };
+        });
+
+        document.getElementById('btnSettings').onclick = () => document.getElementById('modalSettings').classList.add('open');
+        document.getElementById('btnCloseSettings').onclick = () => document.getElementById('modalSettings').classList.remove('open');
+        document.querySelectorAll('.set-strict').forEach(b => {
+          b.onclick = () => this.setStrictLevel(b.dataset.level);
+        });
+        document.getElementById('sldTol').oninput = e => {
+          const v = parseInt(e.target.value, 10);
+          this.params[this.level].dev = v;
+          document.getElementById('lblTol').textContent = `${v}px`;
+        };
+        document.getElementById('sldFill').oninput = e => {
+          const v = parseInt(e.target.value, 10) / 10;
+          this.params[this.level].maxRatio = v;
+          document.getElementById('lblFill').textContent = `${v.toFixed(1)}倍まで`;
+        };
+
+        // ご褒美ファイル追加・ゴール表示変更
+        document.getElementById('btnAddRewardFiles').onclick = () => document.getElementById('rewardFileInput').click();
+        document.getElementById('rewardFileInput').onchange = e => {
+          const files = Array.from(e.target.files || []);
+          files.forEach(file => {
+            this.rewardFiles.push({
+              name: file.name,
+              url: URL.createObjectURL(file),
+              type: file.type
+            });
+          });
+          this.renderPlaylist();
+          e.target.value = '';
+        };
+        document.getElementById('goalLabelInput').oninput = e => {
+          this.goalLabel = e.target.value;
+          this.renderTimeline();
+        };
+        document.getElementById('btnStartFocusNow').onclick = () => {
+          document.getElementById('modalSettings').classList.remove('open');
+          this.isFocusMode = true;
+          document.body.classList.add('focus-mode');
+          document.getElementById('lockIcon').textContent = '🔒';
+          this.showToast('シンプル画面モードで開始！', 'success');
+          this.resize();
+          this.render();
+        };
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => { window.app = new App(); });
+  })();
+  </script>
+</body>
+</html>
